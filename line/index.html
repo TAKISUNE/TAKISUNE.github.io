@@ -123,6 +123,7 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--text2) 5
 textarea.inp{min-height:92px;resize:vertical}
 .inp:focus{outline:2px solid var(--accent);outline-offset:-2px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.tiles.ar-b{margin-top:9px}.tiles.ar-a{gap:7px}.tiles.ar-a .tile{padding-left:2px;padding-right:2px;font-size:12.5px}   /* 1 Dec 2026 (TK: M1) Area buttons in two rows by zone */
 .tile{all:unset;cursor:pointer;box-sizing:border-box;padding:12px 8px;border-radius:var(--r-ctl);border:1px solid var(--border2);background:var(--bg2);font-size:13px;font-weight:700;text-align:center;display:flex;flex-direction:column;gap:2px;align-items:center;color:var(--text)}
 .tile small{font-size:10.5px;font-weight:600;color:var(--muted)}
 .tile.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent-text)}
@@ -270,7 +271,7 @@ var SHRINK   = 2048;       /* TK 26 Sep: LINE-like quality, still fast from site
 var JPEGQ    = 0.80;
 var OTYPES   = [['ua','Unsafe Action','การกระทำไม่ปลอดภัย'],['uc','Unsafe Condition','สภาพการณ์ไม่ปลอดภัย'],
                 ['env','Environment Impact','มีผลกระทบต่อสิ่งแวดล้อม'],['oth','Other','อื่นๆ — ระบุ']];
-var PAGE_VER = 'v3.2';   /* 24 Nov 2026 — bump on every upload (v3.2 = ☰ side drawer: Workspace links + Light | Dark · v3.1 = date resets to today on open) */
+var PAGE_VER = 'v3.3';   /* 1 Dec 2026 — bump on every upload (v3.3 = area layout: TANK Laydown is an Area, MARINE sub-areas · v3.2 = ☰ side drawer: Workspace links + Light | Dark · v3.1 = date resets to today on open) */
 function themeNow(){var a=document.documentElement.getAttribute('data-theme');if(a)return a;return (window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
 function setTheme(m){document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('line_obs_theme',m);}catch(e){}nvPaint();}
 /* ---- side drawer (24 Nov 2026, P1 + A) · URLs = Access Control WorkspaceNav tab, 24 Nov 2026 · order = SB_ORDER of every Workspace page ---- */
@@ -502,20 +503,34 @@ function head(id,en,th){return '<div class="sh"><span class="no">'+(secDone(id)?
 function lb(en,th,rq,extra){return '<span class="lb">'+(rq?'<span class="rq">*</span>':'')+en+(th?'<span class="th">'+th+'</span>':'')+(extra||'')+'</span>';}
 function cnt(v){var n=v.trim().length;return '<span class="cnt'+(n<10?' low':'')+'">'+n+'/10</span>';}
 function fmtLong(iso){if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||''))return '';var p=iso.split('-');return p[2]+' '+MON[+p[1]-1]+' '+p[0];}
+/* 1 Dec 2026 (TK) — area layout: same rule as the web form (app.src.js). "TANK Laydown" button = Area "TANK Laydown", no SubArea (TK 1 Dec 09:36). */
+var LD_SUB='TANK Laydown Area',LD_BTN='TANK Laydown',MARINE_SUBS_DEFAULT=['Accropode Yard','Berth #1','SWI','SWO','Temporary Jetty'];
+function isLD(e){return !!e&&(e.area===LD_BTN||(e.area==='BOP'&&e.subArea===LD_SUB));}
+function hasSubs(e){return !!e&&((e.area==='BOP'&&e.subArea!==LD_SUB)||e.area==='MARINE');}
+function subList(e){if(e.area==='MARINE')return (BOOT.subAreasMarine&&BOOT.subAreasMarine.length)?BOOT.subAreasMarine:MARINE_SUBS_DEFAULT;return (BOOT.subAreas||[]).filter(function(x){return MARINE_SUBS_DEFAULT.indexOf(x)===-1&&x!==LD_SUB;});}
+function areaBtns(){var out=[];(BOOT.areas||[]).forEach(function(a){if(a==='BOP'&&out.indexOf(LD_BTN)===-1)out.push(LD_BTN);if(out.indexOf(a)===-1)out.push(a);});if(out.indexOf(LD_BTN)===-1)out.push(LD_BTN);return out;}
+function areaOn(a){return a===LD_BTN?isLD(S):(a==='BOP'?(S.area==='BOP'&&!isLD(S)):S.area===a);}
+/* 1 Dec 2026 (TK chose A3 desktop + M1 phone): Area buttons in two rows by zone — the TANK areas on the first row, BOP and MARINE on the second */
+function areaRowsHTML() {
+  var tile = function (a) { return '<button type="button" class="tile' + (areaOn(a) ? ' on' : '') + '" data-area="' + esc(a) + '">' + esc(a) + '</button>'; };
+  var all = areaBtns(), tank = all.filter(function (a) { return /^TANK/i.test(a); }), rest = all.filter(function (a) { return !/^TANK/i.test(a); });
+  var row = function (list, cls) { return list.length ? '<div class="tiles ar ' + cls + '" style="grid-template-columns:repeat(' + list.length + ',minmax(0,1fr))">' + list.map(tile).join('') + '</div>' : ''; };
+  return row(tank, 'ar-a') + row(rest, 'ar-b');
+}
+function pickArea(a){if(a===LD_BTN){S.area=LD_BTN;S.subArea='';S.otherSub='';return;}var was=S.area,wasLD=isLD(S);S.area=a;if(was!==a||wasLD){S.subArea='';S.otherSub='';}}
 function secWhere(){
   var sub='';
-  if(S.area==='BOP'){
+  if(hasSubs(S)){
     var opt=function(v,l){return '<option value="'+esc(v)+'"'+(S.subArea===v?' selected':'')+'>'+esc(l||v)+'</option>';};
-    sub='<label class="f">'+lb('BOP Area','พื้นที่ย่อย')+'<select class="inp" data-b="subArea"><option value="">— select —</option>'+
-      '<optgroup label="TANK Laydown Area">'+opt('TANK Laydown Area')+'</optgroup><optgroup label="BOP">'+
-      (BOOT.subAreas||[]).map(function(x){return opt(x);}).join('')+opt('Other','Other / อื่นๆ — ระบุ')+'</optgroup></select></label>'+
+    sub='<label class="f">'+lb('Sub-area','พื้นที่ย่อย')+'<select class="inp" data-b="subArea"><option value="">— select —</option>'+
+      '<optgroup label="'+esc(S.area)+'">'+
+      subList(S).map(function(x){return opt(x);}).join('')+opt('Other','Other / อื่นๆ — ระบุ')+'</optgroup></select></label>'+
       (S.subArea==='Other'?'<label class="f"><input class="inp" data-b="otherSub" value="'+esc(S.otherSub)+'" placeholder="Type the area name"></label>':'');
   }
   return '<div class="card'+(secDone('area')?' done':'')+'" id="sec-area">'+head('area','Date &amp; Location','วันที่ · สถานที่ · บริษัท')+'<div class="sb">'+
     '<label class="f">'+lb('Report date','วันที่พบ',1)+'<div class="datebox"><div class="inp show">'+esc(fmtLong(S.date))+'</div>'+
       '<input type="date" data-b="date" max="'+BOOT.today+'" value="'+S.date+'" aria-label="Report date"></div></label>'+
-    '<div class="f">'+lb('Area','พื้นที่',1)+'<div class="tiles">'+
-      BOOT.areas.map(function(a){return '<button type="button" class="tile'+(S.area===a?' on':'')+'" data-area="'+esc(a)+'">'+esc(a)+'</button>';}).join('')+'</div></div>'+sub+
+    '<div class="f">'+lb('Area','พื้นที่',1)+areaRowsHTML()+'</div>'+sub+
     '<label class="f" id="sec-company">'+lb('Company','บริษัท',1)+'<select class="inp" data-b="company"><option value="">— select —</option>'+
       BOOT.companies.map(function(c){return '<option value="'+esc(c)+'"'+(S.company===c?' selected':'')+'>'+esc(c)+'</option>';}).join('')+
       '<option value="__other"'+(S.company==='__other'?' selected':'')+'>Other — type a name</option></select></label>'+
@@ -555,7 +570,7 @@ function secDetail(){
 /* ---------------- Ready to send (queue) ---------------- */
 function rptN(e){var n=Number(e&&e.repeat)||1;return n>=3?3:(n===2?2:1);}
 function qSub(e){
-  var a=e.area==='BOP'&&e.subArea?(e.subArea==='TANK Laydown Area'?'TANK Laydown Area':'BOP · '+(e.subArea==='Other'?(e.otherSub||'Other'):e.subArea)):e.area;
+  var a=(e.area==='BOP'||e.area==='MARINE')&&e.subArea?(e.subArea==='TANK Laydown Area'?'TANK Laydown':e.area+' · '+(e.subArea==='Other'?(e.otherSub||'Other'):e.subArea)):e.area;
   return [fmtLong(e.date).replace(/ \d{4}$/,''),a,e.company==='__other'?e.otherCo:e.company].filter(Boolean).join(' · ');
 }
 function queueHtml(){
@@ -609,7 +624,7 @@ function renderFoot(){
 document.addEventListener('click',function(e){
   var t=e.target.closest('button,[data-cam]');if(!t||!S)return;
   if(t.dataset.mode){S.mode=t.dataset.mode;if(gp()&&S.due===0)S.due=1;saveDraft();render();return;}
-  if(t.dataset.area){S.area=t.dataset.area;if(S.area!=='BOP'){S.subArea='';S.otherSub='';}saveDraft();render();return;}
+  if(t.dataset.area){pickArea(t.dataset.area);saveDraft();render();return;}
   if(t.dataset.ot){S.otype=t.dataset.ot;saveDraft();render();return;}
   if(t.dataset.due!==undefined){if(t.classList.contains('dim'))return;S.due=+t.dataset.due;saveDraft();render();return;}
   if(t.dataset.cam){PICK=t.dataset.cam;$('picker').value='';$('picker').click();return;}
@@ -670,9 +685,9 @@ function shrink(file){
 /* ---------------- send ---------------- */
 function otypeOf(e){if(e.mode==='gp')return 'Good Practice';if(e.otype==='oth')return String(e.otherType||'').trim();return (OTYPES.filter(function(o){return o[0]===e.otype;})[0]||[])[1]||'';}
 function payloadOf(e){
-  var isgp=e.mode==='gp',sub=e.area==='BOP'?(e.subArea==='Other'?(String(e.otherSub||'').trim()||'Other'):e.subArea):'';
+  var isgp=e.mode==='gp',sub=isLD(e)?'':(e.area==='BOP'||e.area==='MARINE')?(e.subArea==='Other'?(String(e.otherSub||'').trim()||'Other'):e.subArea):'';
   var co=e.company==='__other'?String(e.otherCo||'').trim():e.company,n=rptN(e);
-  return {reportDate:e.date, company:co, area:e.area, subArea:sub, loc:String(e.loc||'').trim(),
+  return {reportDate:e.date, company:co, area:isLD(e)?LD_BTN:e.area, subArea:sub, loc:String(e.loc||'').trim(),
     cls:isgp?'Good Practice':'Observation', otype:otypeOf(e), cat:'', sub:'',
     desc:e.found.trim(), rec:isgp?'':e.rec.trim(), due:isgp?0:e.due, closedNow:!isgp&&e.due===0,
     photos:e.pf.slice(), photosAfter:isgp?[]:e.pa.slice(), photoAfter:isgp?'':(e.pa[0]||''),
