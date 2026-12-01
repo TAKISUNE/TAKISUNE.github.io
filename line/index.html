@@ -271,7 +271,7 @@ var SHRINK   = 2048;       /* TK 26 Sep: LINE-like quality, still fast from site
 var JPEGQ    = 0.80;
 var OTYPES   = [['ua','Unsafe Action','การกระทำไม่ปลอดภัย'],['uc','Unsafe Condition','สภาพการณ์ไม่ปลอดภัย'],
                 ['env','Environment Impact','มีผลกระทบต่อสิ่งแวดล้อม'],['oth','Other','อื่นๆ — ระบุ']];
-var PAGE_VER = 'v3.3';   /* 1 Dec 2026 — bump on every upload (v3.3 = area layout: TANK Laydown is an Area, MARINE sub-areas · v3.2 = ☰ side drawer: Workspace links + Light | Dark · v3.1 = date resets to today on open) */
+var PAGE_VER = 'v3.4';   /* 1 Dec 2026 — bump on every upload (v3.4 = the TANK Laydown Area button reads "TANK Yard" (button only) · v3.3 = area layout: TANK Laydown is an Area, MARINE sub-areas · v3.2 = ☰ side drawer: Workspace links + Light | Dark · v3.1 = date resets to today on open) */
 function themeNow(){var a=document.documentElement.getAttribute('data-theme');if(a)return a;return (window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
 function setTheme(m){document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('line_obs_theme',m);}catch(e){}nvPaint();}
 /* ---- side drawer (24 Nov 2026, P1 + A) · URLs = Access Control WorkspaceNav tab, 24 Nov 2026 · order = SB_ORDER of every Workspace page ---- */
@@ -504,7 +504,7 @@ function lb(en,th,rq,extra){return '<span class="lb">'+(rq?'<span class="rq">*</
 function cnt(v){var n=v.trim().length;return '<span class="cnt'+(n<10?' low':'')+'">'+n+'/10</span>';}
 function fmtLong(iso){if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||''))return '';var p=iso.split('-');return p[2]+' '+MON[+p[1]-1]+' '+p[0];}
 /* 1 Dec 2026 (TK) — area layout: same rule as the web form (app.src.js). "TANK Laydown" button = Area "TANK Laydown", no SubArea (TK 1 Dec 09:36). */
-var LD_SUB='TANK Laydown Area',LD_BTN='TANK Laydown',MARINE_SUBS_DEFAULT=['Accropode Yard','Berth #1','SWI','SWO','Temporary Jetty'];
+var LD_SUB='TANK Laydown Area',LD_BTN='TANK Laydown',LD_LABEL='TANK Yard',MARINE_SUBS_DEFAULT=['Accropode Yard','Berth #1','SWI','SWO','Temporary Jetty'];
 function isLD(e){return !!e&&(e.area===LD_BTN||(e.area==='BOP'&&e.subArea===LD_SUB));}
 function hasSubs(e){return !!e&&((e.area==='BOP'&&e.subArea!==LD_SUB)||e.area==='MARINE');}
 function subList(e){if(e.area==='MARINE')return (BOOT.subAreasMarine&&BOOT.subAreasMarine.length)?BOOT.subAreasMarine:MARINE_SUBS_DEFAULT;return (BOOT.subAreas||[]).filter(function(x){return MARINE_SUBS_DEFAULT.indexOf(x)===-1&&x!==LD_SUB;});}
@@ -512,7 +512,7 @@ function areaBtns(){var out=[];(BOOT.areas||[]).forEach(function(a){if(a==='BOP'
 function areaOn(a){return a===LD_BTN?isLD(S):(a==='BOP'?(S.area==='BOP'&&!isLD(S)):S.area===a);}
 /* 1 Dec 2026 (TK chose A3 desktop + M1 phone): Area buttons in two rows by zone — the TANK areas on the first row, BOP and MARINE on the second */
 function areaRowsHTML() {
-  var tile = function (a) { return '<button type="button" class="tile' + (areaOn(a) ? ' on' : '') + '" data-area="' + esc(a) + '">' + esc(a) + '</button>'; };
+  var tile = function (a) { return '<button type="button" class="tile' + (areaOn(a) ? ' on' : '') + '" data-area="' + esc(a) + '">' + esc(a === LD_BTN ? LD_LABEL : a) + '</button>'; };
   var all = areaBtns(), tank = all.filter(function (a) { return /^TANK/i.test(a); }), rest = all.filter(function (a) { return !/^TANK/i.test(a); });
   var row = function (list, cls) { return list.length ? '<div class="tiles ar ' + cls + '" style="grid-template-columns:repeat(' + list.length + ',minmax(0,1fr))">' + list.map(tile).join('') + '</div>' : ''; };
   return row(tank, 'ar-a') + row(rest, 'ar-b');
@@ -570,7 +570,7 @@ function secDetail(){
 /* ---------------- Ready to send (queue) ---------------- */
 function rptN(e){var n=Number(e&&e.repeat)||1;return n>=3?3:(n===2?2:1);}
 function qSub(e){
-  var a=(e.area==='BOP'||e.area==='MARINE')&&e.subArea?(e.subArea==='TANK Laydown Area'?'TANK Laydown':e.area+' · '+(e.subArea==='Other'?(e.otherSub||'Other'):e.subArea)):e.area;
+  var a=isLD(e)?LD_BTN:(e.area==='BOP'||e.area==='MARINE')&&e.subArea?(e.subArea==='TANK Laydown Area'?LD_BTN:e.area+' · '+(e.subArea==='Other'?(e.otherSub||'Other'):e.subArea)):e.area;
   return [fmtLong(e.date).replace(/ \d{4}$/,''),a,e.company==='__other'?e.otherCo:e.company].filter(Boolean).join(' · ');
 }
 function queueHtml(){
