@@ -271,7 +271,7 @@ var SHRINK   = 2048;       /* TK 26 Sep: LINE-like quality, still fast from site
 var JPEGQ    = 0.80;
 var OTYPES   = [['ua','Unsafe Action','การกระทำไม่ปลอดภัย'],['uc','Unsafe Condition','สภาพการณ์ไม่ปลอดภัย'],
                 ['env','Environment Impact','มีผลกระทบต่อสิ่งแวดล้อม'],['oth','Other','อื่นๆ — ระบุ']];
-var PAGE_VER = 'v3.4';   /* 1 Dec 2026 — bump on every upload (v3.4 = the TANK Laydown Area button reads "TANK Yard" (button only) · v3.3 = area layout: TANK Laydown is an Area, MARINE sub-areas · v3.2 = ☰ side drawer: Workspace links + Light | Dark · v3.1 = date resets to today on open) */
+var PAGE_VER = 'v3.5';   /* 1 Dec 2026 — bump on every upload (v3.5 = Sub-area required for BOP / MARINE, 6 Dec 2026 · v3.4 = the TANK Laydown Area button reads "TANK Yard" (button only) · v3.3 = area layout: TANK Laydown is an Area, MARINE sub-areas · v3.2 = ☰ side drawer: Workspace links + Light | Dark · v3.1 = date resets to today on open) */
 function themeNow(){var a=document.documentElement.getAttribute('data-theme');if(a)return a;return (window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
 function setTheme(m){document.documentElement.setAttribute('data-theme',m);try{localStorage.setItem('line_obs_theme',m);}catch(e){}nvPaint();}
 /* ---- side drawer (24 Nov 2026, P1 + A) · URLs = Access Control WorkspaceNav tab, 24 Nov 2026 · order = SB_ORDER of every Workspace page ---- */
@@ -480,7 +480,10 @@ function gp(){return S.mode==='gp';}
 function coName(){return S.company==='__other'?S.otherCo.trim():S.company;}
 /* one entry per required field = one segment of the P2 bar */
 function checks(){
-  var c=[['area','Area',!!S.area],['company','Company',!!coName()]];
+  var c=[['area','Area',!!S.area]];
+  /* 6 Dec 2026 (TK): Sub-area required for BOP / MARINE (KPI zone + Where found read it) · Other needs the typed name */
+  if(hasSubs(S))c.push(['sub','Sub-area',!!(S.subArea&&(S.subArea!=='Other'||String(S.otherSub||'').trim()))]);
+  c.push(['company','Company',!!coName()]);
   if(!gp())c.push(['otype','Type',!!(S.otype&&(S.otype!=='oth'||S.otherType.trim()))]);
   c.push(['photo','Photo',S.pf.length>0]);
   c.push(['found','Found',S.found.trim().length>=10]);
@@ -490,7 +493,7 @@ function checks(){
 function missingList(){return checks().filter(function(x){return !x[2];});}
 function ready(){return !missingList().length;}
 function secDone(id){
-  if(id==='area')return !!(S.area&&coName());
+  if(id==='area')return !!(S.area&&coName()&&(!hasSubs(S)||(S.subArea&&(S.subArea!=='Other'||String(S.otherSub||'').trim()))));
   if(id==='otype')return !!(S.otype&&(S.otype!=='oth'||S.otherType.trim()));
   if(id==='photo')return S.pf.length>0;
   return S.found.trim().length>=10&&(gp()||S.rec.trim().length>=10);
@@ -522,7 +525,7 @@ function secWhere(){
   var sub='';
   if(hasSubs(S)){
     var opt=function(v,l){return '<option value="'+esc(v)+'"'+(S.subArea===v?' selected':'')+'>'+esc(l||v)+'</option>';};
-    sub='<label class="f">'+lb('Sub-area','พื้นที่ย่อย')+'<select class="inp" data-b="subArea"><option value="">— select —</option>'+
+    sub='<label class="f">'+lb('Sub-area','พื้นที่ย่อย',1)+'<select class="inp" data-b="subArea"><option value="">— select —</option>'+
       '<optgroup label="'+esc(S.area)+'">'+
       subList(S).map(function(x){return opt(x);}).join('')+opt('Other','Other / อื่นๆ — ระบุ')+'</optgroup></select></label>'+
       (S.subArea==='Other'?'<label class="f"><input class="inp" data-b="otherSub" value="'+esc(S.otherSub)+'" placeholder="Type the area name"></label>':'');
@@ -658,9 +661,10 @@ document.addEventListener('input',function(e){
 document.addEventListener('change',function(e){var k=e.target.dataset&&e.target.dataset.b;if(!k||!S)return;S[k]=e.target.value;saveDraft();if(k==='date')render();});
 document.addEventListener('focusin',function(e){if(e.target.matches('.inp')){setTimeout(function(){try{e.target.scrollIntoView({block:'center',behavior:'smooth'});}catch(x){}},250);}});
 function jump(k){
-  var map={area:'sec-area',company:'sec-company',otype:'sec-otype',photo:'sec-photo',found:'sec-found',rec:'sec-rec'};
+  var map={area:'sec-area',sub:'sec-area',company:'sec-company',otype:'sec-otype',photo:'sec-photo',found:'sec-found',rec:'sec-rec'};
   var el=$(map[k]);if(!el)return;el.scrollIntoView({block:'start',behavior:'smooth'});
-  var f=el.querySelector('textarea,select');if(f&&(k==='found'||k==='rec'||k==='company'))setTimeout(function(){f.focus();},350);
+  var f=el.querySelector('textarea,select');if(k==='sub'){var sf=el.querySelector('select[data-b="subArea"]');if(sf)f=S.subArea==='Other'?(el.querySelector('input[data-b="otherSub"]')||sf):sf;}
+  if(f&&(k==='found'||k==='rec'||k==='company'||k==='sub'))setTimeout(function(){f.focus();},350);
 }
 
 /* ---------------- photos ---------------- */
